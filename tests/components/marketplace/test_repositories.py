@@ -2440,6 +2440,32 @@ async def test_install_failure_restores_the_installed_files(
     assert (local_path / "userfiles" / "settings.yaml").read_text() == "mine"
 
 
+@pytest.mark.parametrize(
+    ("tree_ref", "forced"),
+    [
+        pytest.param("2.0.0", False, id="tree_of_the_version"),
+        pytest.param("1.0.0", True, id="tree_of_another_version"),
+        pytest.param(None, True, id="no_tree"),
+    ],
+)
+async def test_install_refreshes_a_tree_of_another_version(
+    marketplace: MarketplaceManager, tree_ref: str | None, forced: bool
+) -> None:
+    """Test an install does not keep, on a 304, a tree of another version."""
+    repository = marketplace.repositories.get_by_full_name(REPOSITORY_INTEGRATION)
+    repository.data.last_version = "2.0.0"
+    repository.content.path.local = repository.localpath
+    repository.tree_ref = tree_ref
+
+    with (
+        patch.object(repository, "update_repository") as update,
+        patch.object(repository, "_async_write_content"),
+    ):
+        await repository._async_write_version(version="2.0.0")
+
+    update.assert_called_once_with(force=forced)
+
+
 async def test_download_keeps_tags_in_the_url(
     marketplace: MarketplaceManager, response_mocker: MarketplaceResponses
 ) -> None:

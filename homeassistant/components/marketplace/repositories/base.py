@@ -1392,8 +1392,13 @@ class Repository:
 
     async def _async_write_version(self, *, version: str | None = None) -> None:
         """Install a version through the GitHub API."""
-        force_update = version is None or (
-            self.data.last_version is not None and version != self.data.last_version
+        # A 304 keeps the tree loaded, it must be the one of the version written
+        force_update = (
+            version is None
+            or self.tree_ref != self._branch_for_newest_commit(version)
+            or (
+                self.data.last_version is not None and version != self.data.last_version
+            )
         )
         await self.update_repository(force=force_update)
         if self.content.path.local is None:
